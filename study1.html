@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>學習冒險島｜AI智能出題升級版</title>
+<script src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js'></script>
+<script src="https://js.puter.com/v2/"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:"微軟正黑體",PingFang TC,sans-serif;}
+body{background:#f0f8ff;background-image:linear-gradient(#e6f3ff,#fff);padding:12px;}
+.container{max-width:1100px;margin:0 auto;}
+
+
+/* 頂部溫柔提示條【小朋友專用】 */
+.tip-bar{
+  display:none;
+  padding:12px;
+  text-align:center;
+  font-size:16px;
+  font-weight:bold;
+  border-radius:10px;
+  margin-bottom:12px;
+}
+.success-tip{
+  background:#d4f8e8;
+  color:#209b58;
+  border:1px solid #b2f2cd;
+}
+.warn-tip{
+  background:#fff6d4;
+  color:#cc8800;
+  border:1px solid #ffe89c;
+}
+
+
+.top-nav{display:flex;background:#417bff;border-radius:14px;overflow:hidden;margin-bottom:15px;box-shadow:0 3px 10px #cce0ff;}
+.top-nav button{flex:1;padding:14px 4px;border:0;background:transparent;color:#fff;font-size:13px;cursor:pointer;}
+.top-nav button.active{background:#2b66e0;font-weight:bold;}
+
+
+.page{display:none;background:#fff;border-radius:14px;padding:22px;box-shadow:0 2px 12px #e1ecff;}
+.page.show{display:block;}
+
+
+h2{color:#2b66e0;margin-bottom:16px;display:flex;align-items:center;gap:8px;}
+.box{background:#f7fbff;border:2px solid #cce0ff;border-radius:12px;padding:16px;margin-bottom:16px;}
+
+
+.subject-wrap{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin:18px 0;}
+.sub-card{padding:18px;border-radius:12px;text-align:center;color:#fff;cursor:pointer;transition:0.2s;}
+.sub-card:nth-child(1){background:#28b968;}
+.sub-card:nth-child(2){background:#ff9933;}
+.sub-card:nth-child(3){background:#3898ec;}
+.sub-card:hover{transform:scale(1.03);}
+
+
+.btn{padding:9px 18px;border:none;border-radius:8px;background:#417bff;color:#fff;cursor:pointer;margin:5px 4px;font-size:15px;}
+.btn-orange{background:#ff8822;}
+.btn-green{background:#28b968;}
+.btn-red{background:#f25555;}
+.btn-ai{background:#9346ff;}
+
+
+.q-item{padding:12px;background:#f8faff;border-radius:10px;margin:10px 0;}
+.ans-input{width:100%;margin-top:6px;padding:8px;border:1px solid #bdd7ff;border-radius:6px;}
+
+
+.map-item{padding:8px;margin:6px;border-radius:8px;background:#f0f7ff;}
+.clear{color:#28b968;font-weight:bold;}
+.ing{color:#ff8822;}
+.lock{color:#999;}
+
+
+.award{display:inline-block;padding:8px 12px;background:#fff8e1;border-radius:8px;margin:4px;border:1px solid #ffdd99;}
+.upload-box{border:2px dashed #417bff;padding:15px;border-radius:10px;margin:10px 0;}
+
+
+#imgPreview{max-width:280px;margin:8px 0;border:1px solid #ddd;}
+#ocrText{width:100%;min-height:180px;padding:10px;border:1px solid #bcd4f7;border-radius:8px;white-space:pre-wrap;}
+.loading{color:#ff5522;font-weight:bold;}
+
+
+.db-item{border:1px solid #cce0ff;padding:10px;border-radius:8px;margin:8px 0;}
+.ref-info{color:#2b66e0;padding:8px;background:#e6f3ff;border-radius:8px;margin-bottom:10px;}
+.ai-load{color:#9346ff;font-weight:bold;}
+</style>
+</head>
+<body>
+<div class="container">
+
+
+    <!-- 頂部提示條（取代所有彈窗） -->
+    <div id="successTip" class="tip-bar success-tip"></div>
+    <div id="warnTip" class="tip-bar warn-tip"></div>
+
+
+    <div class="top-nav">
+        <button class="active" data-page="home">🏰冒險島大廳</button>
+        <button data-page="upload">📷相片OCR匯入</button>
+        <button data-page="database">📚資料庫清單查詢</button>
+        <button data-page="study">📖科目闖關練習</button>
+        <button data-page="wrong">👾錯題&預測出題</button>
+        <button data-page="award">🏆成就獎盃牆</button>
+    </div>
+
+
+    <!--首頁-->
+    <div class="page show" id="home">
+        <h2>🏰 學習冒險島｜AI智能學習夥伴</h2>
+        <div class="box">
+            <p>📌 學習模式：收集寶石 ⭐ AI自動讀取你嘅工作紙生成專屬題目</p>
+            <div class="subject-wrap">
+                <div class="sub-card">🌲數學森林<br>計算闖關</div>
+                <div class="sub-card">⛰️語文山谷<br>識字尋寶</div>
+                <div class="sub-card">🌊英語海洋<br>單詞寵物</div>
+            </div>
+        </div>
+        <div class="box">
+            <h3>🎯 今日挑戰 <span id="today-num">(0/5)</span></h3>
+            <p>完成練習 → 記得按下【完成作答】領取寶石喔！</p>
+            <button class="btn-orange" onclick="openTodayTask()">開始今日挑戰</button>
+        </div>
+    </div>
+
+
+    <!--OCR上傳頁-->
+    <div class="page" id="upload">
+        <h2>📷 試卷/工作紙相片匯入中心</h2>
+        <div class="upload-box">
+            <input type="file" id="imgFile" accept="image/*">
+            <p>上傳考卷相片｜清晰照片用普通辨識，模糊照片用AI辨識</p>
+            <img id="imgPreview">
+            <div id="ocrStatus"></div>
+        </div>
+        <div>
+            <button class="btn" onclick="runTesseract()">🔍 普通文字辨識</button>
+            <button class="btn-ai" onclick="runAIOCR()">🤖 AI高精度辨識</button>
+        </div>
+        <div class="box">
+            <label>📚 選擇科目（必須同練習科目一致）</label>
+            <select id="ocrSub">
+                <option>數學</option><option>中文</option><option>英文</option><option>常識</option>
+            </select>
+            <label>📂 資料類型</label>
+            <select id="ocrType">
+                <option>歷屆試題</option><option>課本重點</option><option>學校溫習範圍</option>
+            </select>
+            <label>📖 單元名稱（必填，方便識別）</label>
+            <input id="ocrUnit" placeholder="例如：英語Unit 3 顏色單詞">
+            <p>✏️ 辨識內容（手動刪除空白、雜字，提升AI出題準確度）</p>
+            <textarea id="ocrText"></textarea>
+            <br>
+            <button class="btn-green" onclick="saveOCRData()">💾 儲存進學習資料庫</button>
+            <button class="btn" onclick="clearOCR()">🔄 清空重新上傳</button>
+            <p style="color:#28b968;margin-top:10px;">💡 一定要按儲存，練習頁AI先會讀取呢份工作紙內容出題！</p>
+        </div>
+    </div>
+
+
+    <!--資料庫查詢頁-->
+    <div class="page" id="database">
+        <h2>📚 我的學習資料庫（所有已儲存工作紙）</h2>
+        <div class="box">
+            <button class="btn" onclick="showAllDB()">🔄 刷新資料庫</button>
+            <p>✅ 已累計儲存資料：<span id="dbCount">0</span> 份</p>
+            <div id="dbList"></div>
+        </div>
+    </div>
+
+
+    <!--科目練習頁【AI智能衍生題目核心升級】-->
+    <div class="page" id="study">
+        <h2>📖 科目闖關練習</h2>
+        <div class="box">
+            <label>選擇練習科目：</label>
+            <select id="selSub">
+                <option value="math">🌲數學森林</option>
+                <option value="chinese">⛰️語文山谷</option>
+                <option value="eng">🌊英語海洋</option>
+            </select>
+            <button class="btn btn-ai" onclick="createAIExam()">🎲 AI讀取工作紙、生成本關卡練習</button>
+            <!-- 顯示參考資料來源 -->
+            <div id="refShow" class="ref-info" style="display:none;"></div>
+            <div id="aiLoading" class="ai-load" style="display:none;">🤖 AI正在分析你儲存嘅工作紙、提取考點、生成專屬題目，請稍候...</div>
+            <div id="examArea"></div>
+        </div>
+        <div class="box">
+            <h3>🗺️ 我的闖關地圖</h3>
+            <div class="map-item clear">第1關：基礎入門島 ✅（已通關）</div>
+            <div class="map-item ing">第2關：強化挑戰谷 🎯（進行中）</div>
+            <div class="map-item lock">第3關：綜合BOSS山 🔒（未解鎖）</div>
+        </div>
+    </div>
+
+
+    <!--錯題怪獸&預測出題-->
+    <div class="page" id="wrong">
+        <h2>👾 錯題怪獸訓練營｜AI考前預測題</h2>
+        <div class="box">
+            <h4>📝 錯題卡學習法</h4>
+            <div class="q-item>15÷3=3❌｜正解5✅｜錯因：口訣不熟｜多練同類題即可打敗怪獸</div>
+        </div>
+        <div class="box">
+            <select id="preSub">
+                <option>數學</option><option>中文</option><option>英文</option>
+            </select>
+            <button class="btn-ai" onclick="makePreQ()">✨ AI讀取試卷生成考前預測題</button>
+            <div id="preArea"></div>
+        </div>
+    </div>
+
+
+    <!--成就牆-->
+    <div class="page" id="award">
+        <h2>🏆 我的成就獎盃牆</h2>
+        <div class="box">
+            <span class="award">⭐連續7天學習</span>
+            <span class="award">⚡擊敗20隻錯題怪獸</span>
+            <span class="award">📈進步小明星</span>
+        </div>
+        <div class="box">
+            <h4>累計收集知識寶石：<span id="gem">0</span> 顆</h4>
+            <p style="color:#417bff">每完成一組練習即可獲得寶石！</p>
+        </div>
+    </div>
+</div>
+
+
+<script>
+//頁面切換
+document.querySelectorAll('.top-nav button').forEach(btn=>{
+    btn.onclick=()=>{
+        hideAllTip();
+        document.querySelectorAll('.top-nav button').forEach(b=>b.classList.remove('active'));
+        btn.classList.add('active');
+        let pid=btn.dataset.page;
+        document.querySelectorAll('.page').forEach(p=>p.classList.remove('show'));
+        document.getElementById(pid).classList.add('show');
+        if(pid==='database')showAllDB();
+    }
+})
+
+
+//溫柔提示系統（無彈窗）
+function showSuccessTip(text){
+    let el=document.getElementById('successTip');
+    el.innerText='✅ '+text;
+    el.style.display='block';
+    setTimeout(()=>el.style.display='none',2500);
+}
+function showWarnTip(text){
+    let el=document.getElementById('warnTip');
+    el.innerText='⚠️ '+text;
+    el.style.display='block';
+    setTimeout(()=>el.style.display='none',3000);
+}
+function hideAllTip(){
+    document.getElementById('successTip').style.display='none';
+    document.getElementById('warnTip').style.display='none';
+}
+
+
+//本地資料庫全域變數
+let dataArr=JSON.parse(localStorage.getItem('studyDB'))||[];
+let gemNum=parseInt(localStorage.getItem('gemNum'))||0;
+let todayDone=parseInt(localStorage.getItem('todayDone'))||0;
+document.getElementById('gem').innerText=gemNum;
+document.getElementById('today-num').innerText=`(${todayDone}/5)`;
+
+
+let ocrImgFile=null;
+
+
+//圖片預覽
+document.getElementById('imgFile').addEventListener('change',async e=>{
+    ocrImgFile=e.target.files[0];
+    if(!ocrImgFile)return;
+    document.getElementById('imgPreview').src=URL.createObjectURL(ocrImgFile);
+    document.getElementById('ocrStatus').innerText='✅ 圖片載入完成，可開始辨識！';
+    document.getElementById('ocrText').value='';
+})
+
+
+//普通OCR文字辨識
+async function runTesseract(){
+    if(!ocrImgFile){showWarnTip('請先上傳相片！');return;}
+    document.getElementById('ocrStatus').innerText='🔍 正在辨識文字...';
+    try{
+        const worker=await Tesseract.createWorker('chi_tra+eng');
+        const res=await worker.recognize(ocrImgFile);
+        document.getElementById('ocrText').value=res.data.text;
+        document.getElementById('ocrStatus').innerText='✅ 一般辨識完成！記得刪除空白雜字再儲存';
+        await worker.terminate();
+    }catch(e){
+        showWarnTip('一般辨識失敗，請使用AI辨識');
+    }
+}
+
+
+//AI高精度OCR
+async function runAIOCR(){
+    if(!ocrImgFile){showWarnTip('請先上傳相片！');return;}
+    document.getElementById('ocrStatus').innerText='🤖 AI深度辨識中，請稍候...';
+    try{
+        const url=URL.createObjectURL(ocrImgFile);
+        const txt=await puter.ai.img2txt({source:url,provider:"mistral"});
+        document.getElementById('ocrText').value=txt;
+        document.getElementById('ocrStatus').innerText='✅ AI高精度辨識完成！';
+    }catch(e){
+        showWarnTip('AI辨識失敗，請改用普通辨識');
+    }
+}
+
+
+//儲存工作紙至資料庫
+function saveOCRData(){
+    let sub=document.getElementById('ocrSub').value;
+    let type=document.getElementById('ocrType').value;
+    let unit=document.getElementById('ocrUnit').value.trim();
+    let cnt=document.getElementById('ocrText').value.trim();
+
+
+    if(!unit||!cnt){
+        showWarnTip('請填寫單元名稱、唔好留空內容！');
+        return;
+    }
+    dataArr.push({subj:sub,type:type,unit:unit,cnt:cnt});
+    localStorage.setItem('studyDB',JSON.stringify(dataArr));
+    showSuccessTip(`${sub} 單元【${unit}】工作紙已存入AI題庫，練習頁可自動生成相關題目！`);
+    clearOCR();
+}
+
+
+//刷新顯示全部已存工作紙
+function showAllDB(){
+    dataArr=JSON.parse(localStorage.getItem('studyDB'))||[];
+    document.getElementById('dbCount').innerText=dataArr.length;
+    let html='';
+    if(dataArr.length===0){html='<p>尚未儲存任何工作紙，快去相片頁上傳試卷！</p>';}
+    dataArr.forEach((item,idx)=>{
+        html+=`<div class="db-item">
+        <b>${idx+1}. ${item.subj}｜${item.type}｜${item.unit}</b>
+        <p>${item.cnt.substring(0,130)}${item.cnt.length>130?'...':''}</p>
+        </div>`;
+    })
+    document.getElementById('dbList').innerHTML=html;
+}
+
+
+//清空OCR頁內容
+function clearOCR(){
+    document.getElementById('imgFile').value='';
+    document.getElementById('imgPreview').src='';
+    document.getElementById('ocrText').value='';
+    document.getElementById('ocrUnit').value='';
+    document.getElementById('ocrStatus').innerText='';
+    ocrImgFile=null;
+}
+
+
+//【核心升級：AI讀取你嘅工作紙內容，自動衍生專屬練習題】
+async function createAIExam(){
+    hideAllTip();
+    let subVal=document.getElementById('selSub').value;
+    let subName;
+    if(subVal==="math") subName="數學";
+    else if(subVal==="chinese") subName="中文";
+    else subName="英文";
+
+
+    //篩選同科目所有已存工作紙
+    let matchData = dataArr.filter(item=>item.subj === subName);
+    let fullSourceText = "";
+    let refListText = "";
+
+
+    document.getElementById('examArea').innerHTML="";
+    document.getElementById('refShow').style.display="none";
+    document.getElementById('aiLoading').style.display="block";
+
+
+    if(matchData.length > 0){
+        //整合全部同科目原文
+        matchData.forEach(d=>{
+            refListText += `• ${d.unit}\n`;
+            fullSourceText += d.cnt + "\n";
+        })
+        document.getElementById('refShow').style.display="block";
+        document.getElementById('refShow').innerText=`📖 AI分析參考你儲存嘅工作紙：\n${refListText}`;
+
+
+        //呼叫AI根據原文生成5道相關題目
+        try{
+            let aiPrompt = `你係小學${subName}老師，根據下面學生提供嘅課文/工作紙原文，生成5道對應練習題，淨係輸出題目，唔使給答案，每行一題：
+            原文內容：
+            ${fullSourceText}
+            要求：題目必須完全圍繞原文內容，唔好出簡單基礎詞彙，分填充、問答、翻譯三種題型`;
+            let aiRes = await puter.ai.chat(aiPrompt);
+            let qRawList = aiRes.split(/\n+/).filter(line=>line.trim().length>3);
+            let useQList = qRawList.slice(0,5);
+
+
+            //渲染題目介面
+            let html='';
+            useQList.forEach((q,i)=>{
+                html+=`<div class="q-item">
+                    <p>${i+1}. ${q.trim()}</p>
+                    <input class="ans-input" placeholder="✏️ 在這裡寫答案">
+                </div>`;
+            })
+            html+=`<button class="btn-green" onclick="checkFinish()">✅ 全部做完了！領取寶石</button>`;
+            html+=`<p style="color:#ff8822">💡 重要：做完一定要按【領取寶石】才算完成！</p>`;
+            document.getElementById('examArea').innerHTML=html;
+        }catch(err){
+            //AI出題失敗，使用原文提取題目備用方案
+            let qList=[];
+            let lines = fullSourceText.split(/\n+/);
+            lines.forEach(line=>{
+                let trimLine = line.trim();
+                if(trimLine.length >=6) qList.push(trimLine);
+            })
+            if(qList.length>0){
+                let html='';
+                qList.slice(0,5).forEach((q,i)=>{
+                    html+=`<div class="q-item">
+                        <p>${i+1}. 根據工作紙內容作答：${q}</p>
+                        <input class="ans-input" placeholder="✏️ 在這裡寫答案">
+                    </div>`;
+                })
+                html+=`<button class="btn-green" onclick="checkFinish()">✅ 全部做完了！領取寶石</button>`;
+                document.getElementById('examArea').innerHTML=html;
+                showWarnTip('AI衍生題目失敗，改用你工作紙原文出題');
+            }else{
+                showWarnTip('你儲存嘅工作紙有效內容太少，建議重新上傳完整工作紙');
+            }
+        }
+    }else{
+        //無任何對應科目工作紙時提示
+        showWarnTip(`資料庫未儲存任何${subName}工作紙，請先去相片OCR頁上傳、儲存工作紙再生成練習`);
+    }
+    document.getElementById('aiLoading').style.display="none";
+}
+
+
+//做完領寶石
+function checkFinish(){
+    gemNum++;
+    todayDone++;
+    localStorage.setItem('gemNum',gemNum);
+    localStorage.setItem('todayDone',todayDone);
+    document.getElementById('gem').innerText=gemNum;
+    document.getElementById('today-num').innerText=`(${todayDone}/5)`;
+    showSuccessTip('太棒了！成功獲得 1 顆知識寶石 ⭐');
+}
+
+
+//AI生成考前預測題
+async function makePreQ(){
+    hideAllTip();
+    let sb=document.getElementById('preSub').value;
+    let src=dataArr.filter(d=>d.subj===sb&&d.type==='歷屆試題');
+    if(src.length===0){
+        document.getElementById('preArea').innerHTML=`<p style="color:orange">⚠️ 未有${sb}試卷儲存，請先上傳試卷</p>`;
+        return;
+    }
+    let allText = src.map(i=>i.cnt).join("\n");
+    document.getElementById('preArea').innerHTML="<p class='ai-load'>🤖 AI正在分析試卷高頻考點，生成預測題...</p>";
+    let prompt = `作為小學${sb}老師，根據以下歷屆試卷內容，出5道高頻模擬考題，只輸出題目：${allText}`;
+    let aiAns = await puter.ai.chat(prompt);
+    let html = `<p>📚 根據你儲存${src.length}份試卷AI生成預測題：</p>`;
+    aiAns.split(/\n+/).filter(x=>x.length>4).slice(0,5).forEach((q,i)=>{
+        html+=`<div class="q-item">預測題${i+1}：${q}<input class="ans-input" placeholder="作答">`;
+    })
+    document.getElementById('preArea').innerHTML=html;
+}
+
+
+function openTodayTask(){
+    showWarnTip('請前往科目練習頁點擊【AI生成練習】完成挑戰！');
+}
+</script>
+
+
+</body>
+</html>
